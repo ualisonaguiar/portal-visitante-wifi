@@ -11,6 +11,7 @@
             <div class="card portal-card border-0 shadow-sm">
                 <div class="card-body p-4 p-xl-5">
                     @include('partials.header')
+                    @include('partials.messages')
                     @yield('content')
                 </div>
             </div>

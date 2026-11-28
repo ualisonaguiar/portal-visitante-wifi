@@ -7,10 +7,29 @@ services:
       - 80:80
     volumes:
       - ./src:/var/www/html
-      - ./.env:/var/www/.env
+      - ./.env:/var/www/.env:ro
     environment:
       TZ: America/Sao_Paulo
     command: sh -c "cp /var/www/.env /var/www/html/.env && exec apache2-foreground"
+    networks:
+      - portal-network
+
+  portal-mysql:
+    image: mysql:8.4
+    container_name: portal-mysql
+    restart: "no"
+    ports:
+      - ${DB_PORT}:3306
+    environment:
+      TZ: America/Sao_Paulo
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - portal-network
 
   node:
     image: node:24-bookworm-slim
@@ -22,3 +41,14 @@ services:
       HOME: /tmp
     profiles:
       - tools
+    networks:
+      - portal-network
+
+networks:
+  portal-network:
+    name: portal-network
+    driver: bridge
+
+volumes:
+  mysql-data:
+    name: portal-mysql-data

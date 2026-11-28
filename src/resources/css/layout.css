@@ -73,6 +73,7 @@
 
 /* Campos do formulário */
 .portal-body .form-control,
+.portal-body .form-select,
 .portal-body .input-group-text {
     min-height: 46px;
     border-color: #d0d5dd;

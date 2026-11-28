@@ -1,9 +1,6 @@
 @extends('layouts.app')
-
 @section('title', config('app.name'))
-
 @section('icon', 'bi-wifi')
-
 @section('heading', config('app.name'))
 
 @section('description')
@@ -29,15 +26,12 @@ Autentique-se para acessar a internet.
                 <label for="email" class="form-label fw-medium">
                     E-mail
                 </label>
-
                 <div class="input-group">
                     <span class="input-group-text bg-white">
                         <i class="bi bi-envelope"></i>
                     </span>
-
                     <input type="email" id="email" name="email" class="form-control" placeholder="Digite seu e-mail" autocomplete="off" required>
                 </div>
-
             </div>
 
             <!-- Senha -->
@@ -46,15 +40,19 @@ Autentique-se para acessar a internet.
                     Senha
                 </label>
 
-                <div class="input-group">
+                <div class="input-group has-validation">
                     <span class="input-group-text bg-white">
                         <i class="bi bi-lock"></i>
                     </span>
 
-                    <input type="password" id="senha" name="senha" class="form-control" placeholder="Digite sua senha" autocomplete="new-password" required>
-                    <button type="button" class="btn btn-outline-secondary" id="togglePassword" aria-label="Mostrar senha" aria-pressed="false">
+                    <input type="password" id="senha" name="senha" class="form-control" placeholder="Digite sua senha" autocomplete="new-password" minlength="8" required>
+                    <button type="button" class="btn btn-outline-secondary toggle-password" data-target="senha" aria-label="Mostrar senha" aria-pressed="false">
                         <i class="bi bi-eye"></i>
                     </button>
+
+                    <div class="invalid-feedback">
+                        Informe uma senha com pelo menos 8 caracteres.
+                    </div>
                 </div>
             </div>
 

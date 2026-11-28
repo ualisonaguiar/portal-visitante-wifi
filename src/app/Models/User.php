@@ -2,31 +2,65 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Database\Factories\UserFactory;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
-    /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
+    protected $table = 'tb_usuario';
+
+    protected $primaryKey = 'id';
+
+    public $timestamps = true;
+
+    public const CREATED_AT = 'dt_criacao';
+    public const UPDATED_AT = null;
+
+    public const SITUACAO_AGUARDANDO = 1;
+    public const SITUACAO_CONFIRMADO = 2;
+    public const SITUACAO_BLOQUEADO = 3;
+    public const SITUACAO_INATIVO = 4;
+
+    protected $fillable = [
+        'ds_nome',
+        'tp_documento',
+        'nr_documento',
+        'ds_email',
+        'ds_senha',
+    ];
+
+    protected $hidden = [
+        'ds_senha',
+    ];
+
+    protected $attributes = [
+        'tp_situacao' => self::SITUACAO_AGUARDANDO,
+    ];
+
     protected function casts(): array
     {
         return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
+            'dt_criacao' => 'datetime',
+            'tp_situacao' => 'integer',
+            'ds_senha' => 'hashed',
         ];
+    }
+
+    public function getAuthPasswordName(): string
+    {
+        return 'ds_senha';
+    }
+
+    public function getEmailForPasswordReset(): string
+    {
+        return $this->ds_email;
+    }
+
+    public function routeNotificationForMail($notification): string
+    {
+        return $this->ds_email;
     }
 }
