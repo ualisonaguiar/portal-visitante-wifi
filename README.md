@@ -26,8 +26,8 @@ Portal de cadastro e autenticação de visitantes para acesso à rede Wi-Fi, des
 ### 1. Clonar o repositório
 
 ```bash
-git clone https://github.com/ualisonaguiar/porta-visitante-wifi.git
-cd porta-visitante-wifi
+git clone https://github.com/ualisonaguiar/portal-visitante-wifi.git
+cd portal-visitante-wifi
 ```
 
 ### 2. Configurar as variáveis de ambiente
