@@ -1,49 +1,95 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
+@extends('layouts.app')
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport"
-        content="width=device-width, initial-scale=1">
-    <title>Portal de Visitantes</title>
-    @vite([
-    'resources/css/app.css',
-    'resources/js/app.js'
-    ])
-</head>
+@section('title', config('app.name'))
 
-<body class="bg-light">
-    <div class="container">
-        <div class="row justify-content-center align-items-center min-vh-100">
-            <div class="col-md-5">
-                <div class="card shadow-sm border-0">
-                    <div class="card-body p-4">
-                        <div class="text-center mb-4">
-                            <i class="bi bi-wifi display-4 text-primary"></i>
-                            <h3 class="mt-3">
-                                Portal de Visitantes
-                            </h3>
-                            <p class="text-muted">
-                                Bem-vindo à rede de visitantes
-                            </p>
-                        </div>
-                        <form>
-                            <div class="mb-3">
-                                <label class="form-label">Nome completo</label>
-                                <input type="text" name="nome" class="form-control" required>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">E-mail</label>
-                                <input type="email" name="email" class="form-control" required>
-                            </div>
-                            <button type="button" class="btn btn-primary w-100"> Conectar
-                            </button>
-                        </form>
-                    </div>
+@section('icon', 'bi-wifi')
+
+@section('heading', config('app.name'))
+
+@section('description')
+Bem-vindo à rede de visitantes.
+<br>
+Autentique-se para acessar a internet.
+@endsection
+
+@section('content')
+
+<div class="row g-4 align-items-center">
+
+    <!-- Formulário -->
+    <div class="col-12 col-md-6">
+        <h6 class="fw-semibold mb-3">
+            Acesso com e-mail
+        </h6>
+
+        <form action="{{ route('login') }}" method="POST" autocomplete="off">
+            @csrf
+            <!-- E-mail -->
+            <div class="mb-3">
+                <label for="email" class="form-label fw-medium">
+                    E-mail
+                </label>
+
+                <div class="input-group">
+                    <span class="input-group-text bg-white">
+                        <i class="bi bi-envelope"></i>
+                    </span>
+
+                    <input type="email" id="email" name="email" class="form-control" placeholder="Digite seu e-mail" autocomplete="off" required>
                 </div>
+
+            </div>
+
+            <!-- Senha -->
+            <div class="mb-4">
+                <label for="senha" class="form-label fw-medium">
+                    Senha
+                </label>
+
+                <div class="input-group">
+                    <span class="input-group-text bg-white">
+                        <i class="bi bi-lock"></i>
+                    </span>
+
+                    <input type="password" id="senha" name="senha" class="form-control" placeholder="Digite sua senha" autocomplete="new-password" required>
+                    <button type="button" class="btn btn-outline-secondary" id="togglePassword" aria-label="Mostrar senha" aria-pressed="false">
+                        <i class="bi bi-eye"></i>
+                    </button>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 py-2">
+                <i class="bi bi-box-arrow-in-right me-2"></i>
+                Conectar
+            </button>
+        </form>
+    </div>
+
+    <!-- Autenticação externa -->
+    <div class="col-12 col-md-6 portal-auth-external">
+        <div class="portal-auth-options">
+            <p class="text-secondary small text-center mb-4">
+                Outras formas de acesso
+            </p>
+            <div class="d-grid gap-3">
+                @include('partials.auth.govbr')
+                @include('partials.auth.microsoft')
             </div>
         </div>
     </div>
-</body>
+</div>
+<hr class="my-4">
 
-</html>
+<!-- Cadastro -->
+<div class="text-center">
+    <p class="text-secondary small mb-3">
+        Ainda não possui uma conta?
+    </p>
+    <a href="{{ route('register') }}"
+        class="btn btn-outline-primary px-5 py-2">
+        <i class="bi bi-person-plus me-2"></i>
+        Criar uma conta
+
+    </a>
+</div>
+@endsection

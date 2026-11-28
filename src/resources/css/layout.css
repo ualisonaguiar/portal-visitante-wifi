@@ -1,0 +1,140 @@
+/* Fundo da página */
+.portal-body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: #0f2341;
+    background-image:
+        linear-gradient(rgba(7, 32, 63, 0.45),
+            rgba(7, 32, 63, 0.45)),
+        url('../img/porto-antaq-01.jpg');
+
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    color: #172b4d;
+}
+
+/* Layout principal */
+.portal-layout {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+}
+
+/* Área esquerda */
+.portal-hero {
+    position: relative;
+    min-height: 100vh;
+    overflow: hidden;
+}
+
+.portal-hero-overlay {
+    display: none;
+}
+
+/* Área direita */
+.portal-auth-area {
+    min-height: 100vh;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    min-width: 0;
+}
+
+.portal-auth-wrapper {
+    width: 100%;
+    max-width: 760px;
+}
+
+/* Card principal */
+.portal-card {
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 20px 60px rgba(15, 23, 42, 0.18) !important;
+}
+
+/* Ícone do cabeçalho */
+.portal-icon {
+    width: 72px;
+    height: 72px;
+    background-color: #eaf2ff;
+    color: #0d6efd;
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+}
+
+/* Campos do formulário */
+.portal-body .form-control,
+.portal-body .input-group-text {
+    min-height: 46px;
+    border-color: #d0d5dd;
+    background-color: rgba(255, 255, 255, 0.95);
+}
+
+.portal-body .form-control::placeholder {
+    color: #98a2b3;
+    font-size: 14px;
+}
+
+/* Botões */
+.portal-body .btn {
+    min-height: 46px;
+    border-radius: 8px;
+    font-weight: 500;
+}
+
+.portal-body .input-group .btn {
+    border-color: #d0d5dd;
+}
+
+/* Rodapé */
+.portal-footer .text-secondary {
+    color: #ffffff !important;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+/* Telas intermediárias */
+@media (max-width: 1199.98px) {
+
+    .portal-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .portal-hero {
+        display: none !important;
+    }
+
+    .portal-auth-area {
+        padding: 24px;
+    }
+}
+
+/* Dispositivos móveis */
+@media (max-width: 767.98px) {
+
+    .portal-body {
+        background-attachment: scroll;
+    }
+
+    .portal-auth-area {
+        padding: 20px 14px;
+    }
+
+    .portal-card {
+        border-radius: 16px;
+    }
+
+    .portal-icon {
+        width: 60px;
+        height: 60px;
+        font-size: 30px;
+    }
+}

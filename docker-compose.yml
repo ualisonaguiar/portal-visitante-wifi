@@ -7,8 +7,10 @@ services:
       - 80:80
     volumes:
       - ./src:/var/www/html
+      - ./.env:/var/www/.env
     environment:
       TZ: America/Sao_Paulo
+    command: sh -c "cp /var/www/.env /var/www/html/.env && exec apache2-foreground"
 
   node:
     image: node:24-bookworm-slim

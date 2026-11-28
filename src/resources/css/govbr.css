@@ -1,0 +1,31 @@
+/* Botão gov.br */
+.btn-govbr {
+    background-color: #ffffff;
+    border: 1px solid #1351b4;
+    color: #1351b4;
+}
+
+.btn-govbr:hover {
+    background-color: #eef4ff;
+    border-color: #1351b4;
+    color: #1351b4;
+}
+
+/* Logotipo gov.br */
+.govbr-logo {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -1px;
+}
+
+.govbr-blue {
+    color: #2864ae;
+}
+
+.govbr-yellow {
+    color: #e9ad18;
+}
+
+.govbr-green {
+    color: #36934a;
+}

@@ -1,0 +1,39 @@
+/* Botão Microsoft */
+.btn-microsoft {
+    background-color: #ffffff;
+    border: 1px solid #d0d5dd;
+    color: #344054;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.btn-microsoft:hover {
+    background-color: #f8f9fa;
+    border-color: #98a2b3;
+    color: #344054;
+}
+
+/* Logotipo Microsoft */
+.microsoft-logo {
+    display: inline-grid;
+    grid-template-columns: repeat(2, 9px);
+    grid-template-rows: repeat(2, 9px);
+    gap: 2px;
+}
+
+.microsoft-logo span:nth-child(1) {
+    background-color: #f25022;
+}
+
+.microsoft-logo span:nth-child(2) {
+    background-color: #7fba00;
+}
+
+.microsoft-logo span:nth-child(3) {
+    background-color: #00a4ef;
+}
+
+.microsoft-logo span:nth-child(4) {
+    background-color: #ffb900;
+}
