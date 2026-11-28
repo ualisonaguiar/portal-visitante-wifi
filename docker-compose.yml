@@ -1,0 +1,22 @@
+services:
+  portal:
+    build: .
+    container_name: portal-visitantes
+    restart: unless-stopped
+    ports:
+      - 80:80
+    volumes:
+      - ./src:/var/www/html
+    environment:
+      TZ: America/Sao_Paulo
+
+  node:
+    image: node:24-bookworm-slim
+    working_dir: /var/www/html
+    volumes:
+      - ./src:/var/www/html
+    environment:
+      TZ: America/Sao_Paulo
+      HOME: /tmp
+    profiles:
+      - tools
