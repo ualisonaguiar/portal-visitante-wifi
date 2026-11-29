@@ -21,3 +21,6 @@ Próximas etapas
 - ⬜ Integração com a controladora H3C.
 - ⬜ Registro do histórico de acessos.
 - ⬜ Painel administrativo de visitantes.
+
+
+url sugestiva: https://wifi.antaq.gov.br/?userip=192.168.100.25&usermac=AA-BB-CC-DD-EE-FF&ssid=ANTAQ-VISITANTES&vlan=100

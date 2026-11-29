@@ -35,7 +35,7 @@ class CaptchaService
                 return false;
             }
 
-            if (app()->environment('local') && $secret === '1x0000000000000000000000000000000AA') {
+            if (app()->environment('local') && $secret === config('config.secret_key')) {
                 return true;
             }
 
