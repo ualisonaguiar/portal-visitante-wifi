@@ -63,4 +63,9 @@ class User extends Authenticatable
     {
         return $this->ds_email;
     }
+
+    public function isConfirmado(): bool
+    {
+        return $this->tp_situacao === self::SITUACAO_CONFIRMADO;
+    }
 }

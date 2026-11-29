@@ -1,9 +1,11 @@
 @if (session('success'))
 <div class="alert alert-success alert-dismissible fade show" role="alert">
 
-    <i class="bi bi-check-circle-fill me-2"></i>
-
-    {{ session('success') }}
+    @foreach ((array) session('success') as $message)
+    <p class="mb-1">
+        {{ $message }}
+    </p>
+    @endforeach
 
     <button type="button"
         class="btn-close"

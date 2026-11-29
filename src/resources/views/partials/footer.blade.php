@@ -4,6 +4,6 @@
         Ambiente de autenticação
     </p>
     <p class="small text-secondary mb-0">
-        &copy; {{ date('Y') }} - ANTAQ
+        &copy; {{ date('Y') }} - {{ config('empresa.sigla') }}
     </p>
 </footer>

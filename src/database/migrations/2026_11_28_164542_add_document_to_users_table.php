@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -17,27 +18,9 @@ return new class extends Migration
             $table->string('ds_email', 255)->unique();
             $table->string('ds_senha', 255);
             $table->timestamp('dt_criacao')->useCurrent();
-            $table->unsignedTinyInteger('tp_situacao')->default(1);
+            $table->unsignedTinyInteger('tp_situacao')->default(User::SITUACAO_AGUARDANDO);
 
-            $table->unique([
-                'tp_documento',
-                'nr_documento'
-            ], 'uk_usuario_documento');
-        });
-
-        Schema::create('password_reset_tokens', function (Blueprint $table) {
-            $table->string('email')->primary();
-            $table->string('token');
-            $table->timestamp('created_at')->nullable();
-        });
-
-        Schema::create('sessions', function (Blueprint $table) {
-            $table->string('id')->primary();
-            $table->foreignId('user_id')->nullable()->index();
-            $table->string('ip_address', 45)->nullable();
-            $table->text('user_agent')->nullable();
-            $table->longText('payload');
-            $table->integer('last_activity')->index();
+            $table->unique(['tp_documento', 'nr_documento'], 'uk_usuario_documento');
         });
     }
 

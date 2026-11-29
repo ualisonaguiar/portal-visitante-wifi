@@ -1,0 +1,23 @@
+Funcionalidades implementadas
+- ✅ Formulário de cadastro responsivo.
+- ✅ Validação dos campos com jQuery.
+- ✅ Validação de CPF, RG e passaporte.
+- ✅ Validação de duplicidade de e-mail e documento.
+- ✅ Persistência na tabela tb_usuario.
+- ✅ Armazenamento seguro da senha com hash.
+- ✅ Centralização das regras de negócio na UsuarioService.
+- ✅ Envio de e-mail pelo SMTP do Gmail.
+- ✅ Template de e-mail em HTML personalizado.
+- ✅ Link de confirmação assinado com validade de 1 hora.
+- ✅ Confirmação e ativação do cadastro.
+
+Próximas etapas
+- ⬜ Reenvio do e-mail de confirmação.
+- ⬜ Tratamento personalizado de links expirados.
+- ⬜ Autenticação com e-mail e senha.
+- ⬜ Recuperação de senha.
+- ⬜ Autenticação via gov.br.
+- ⬜ Autenticação via Microsoft.
+- ⬜ Integração com a controladora H3C.
+- ⬜ Registro do histórico de acessos.
+- ⬜ Painel administrativo de visitantes.

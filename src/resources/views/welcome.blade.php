@@ -61,6 +61,13 @@ Autentique-se para acessar a internet.
                 Conectar
             </button>
         </form>
+        <div class="text-center mt-3">
+            <a href="{{ route('register.resend') }}"
+                class="text-decoration-none small">
+                <i class="bi bi-envelope-arrow-up me-1"></i>
+                Reenviar e-mail de confirmação
+            </a>
+        </div>
     </div>
 
     <!-- Autenticação externa -->
