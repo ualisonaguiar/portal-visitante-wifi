@@ -7,7 +7,6 @@ use App\Http\Controllers\RecuperacaoSenhaController;
 
 // Autenticação
 Route::controller(AutenticacaoController::class)->group(function () {
-
     Route::get('/', 'index')
         ->block(60, 10)
         ->name('home');
@@ -16,7 +15,7 @@ Route::controller(AutenticacaoController::class)->group(function () {
         return redirect()->route('home');
     });
 
-    Route::post('/login', 'store')
+    Route::post('/login', 'login')
         ->middleware('throttle:20,1,login')
         ->block(60, 10)
         ->name('login');

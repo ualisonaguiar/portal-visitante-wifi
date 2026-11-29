@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use App\Models\TipoEventoAutenticacao;
 
 class AutenticacaoService
 {
@@ -21,7 +22,8 @@ class AutenticacaoService
 
     public function __construct(
         private UsuarioService $usuarioService,
-        private CaptchaService $captchaService
+        private CaptchaService $captchaService,
+        private LogAutenticacaoService $logAutenticacaoService
     ) {}
 
     /**
@@ -56,13 +58,10 @@ class AutenticacaoService
      */
     public function iniciar(Request $request, array $dados): string
     {
-        // Validar CAPTCHA quando obrigatório.
-        $this->validarCaptcha($request);
+        $this->validarCaptcha($request, $dados);
 
         $chaveConta = $this->chaveConta($dados['email']);
-
-        // Verificar limite de tentativas por conta.
-        if (RateLimiter::tooManyAttempts($chaveConta, 15)) {
+        if (RateLimiter::tooManyAttempts($chaveConta, config('autenticacao.mfa.max_attempts'))) {
             throw ValidationException::withMessages([
                 'email' => 'Não foi possível autenticar. Tente novamente mais tarde.',
             ]);
@@ -88,9 +87,7 @@ class AutenticacaoService
             'hash' => null,
             'expira_em' => 0,
             'erros' => 0,
-            'sessao_expira_em' => time() + config(
-                'autenticacao.mfa.sessao_expiracao'
-            ),
+            'sessao_expira_em' => time() + config('autenticacao.mfa.sessao_expiracao'),
         ]);
 
         // Gerar e enviar o código de autenticação.
@@ -109,11 +106,12 @@ class AutenticacaoService
         return $status;
     }
 
-    protected function validarCaptcha(Request $request): void
+    protected function validarCaptcha(Request $request, array $dados): void
     {
         // Validar CAPTCHA quando obrigatório.
         if ($this->captchaObrigatorio($request)) {
             $captchaValido = $this->captchaService->validar($dados['cf-turnstile-response'] ?? null);
+
             if (!$captchaValido) {
                 throw ValidationException::withMessages(['captcha' => 'Realize a verificação de segurança.',]);
             }
@@ -164,6 +162,7 @@ class AutenticacaoService
     public function usuarioPendente(Request $request): ?User
     {
         $pendente = $request->session()->get(self::SESSION_MFA);
+
         if (!$pendente || time() >= $pendente['sessao_expira_em']) {
             $request->session()->forget(self::SESSION_MFA);
             return null;
@@ -229,31 +228,21 @@ class AutenticacaoService
         }
 
         $chave = $this->chaveEnvio($usuario);
-
         $intervalo = config('autenticacao.mfa.reenvio_intervalo');
 
-        if (RateLimiter::tooManyAttempts(
-            $chave,
-            config('autenticacao.mfa.max_envios')
-        )) {
+        if (RateLimiter::tooManyAttempts($chave, config('autenticacao.mfa.max_envios'))) {
             return 'limite';
         }
 
         // Evitar envios consecutivos ou simultâneos.
-        if (!Cache::add(
-            $chave . ':intervalo',
-            time() + $intervalo,
-            $intervalo
-        )) {
+        if (!Cache::add($chave . ':intervalo', time() + $intervalo, $intervalo)) {
             return 'limite';
         }
 
-        RateLimiter::hit(
-            $chave,
-            config('autenticacao.mfa.janela_envios')
-        );
+        RateLimiter::hit($chave, config('autenticacao.mfa.janela_envios'));
 
         $pendente = $request->session()->get(self::SESSION_MFA);
+        $reenvio = !empty($pendente['hash']);
 
         // Gerar um código diferente do anterior.
         do {
@@ -270,10 +259,7 @@ class AutenticacaoService
             );
         } while ($hash === $pendente['hash']);
 
-        $expiraEm = min(
-            time() + config('autenticacao.mfa.expiracao'),
-            $pendente['sessao_expira_em']
-        );
+        $expiraEm = min(time() + config('autenticacao.mfa.expiracao'), $pendente['sessao_expira_em']);
 
         try {
             $template = new CodigoAutenticacaoMail($usuario->ds_nome, $codigo);
@@ -290,9 +276,15 @@ class AutenticacaoService
         $pendente['hash'] = $hash;
         $pendente['expira_em'] = $expiraEm;
 
-        $request->session()->put(
-            self::SESSION_MFA,
-            $pendente
+        $request->session()->put(self::SESSION_MFA, $pendente);
+
+        // Registrar o envio ou reenvio do código MFA.
+        $this->logAutenticacaoService->registrar(
+            request: $request,
+            evento: $reenvio
+                ? TipoEventoAutenticacao::MFA_REENVIADO
+                : TipoEventoAutenticacao::MFA_ENVIADO,
+            usuario: $usuario
         );
 
         return 'enviado';
@@ -301,61 +293,79 @@ class AutenticacaoService
     /**
      * Validar o código e concluir a autenticação.
      */
-    public function confirmarCodigo(
-        Request $request,
-        string $codigo
-    ): string {
-
+    public function confirmarCodigo(Request $request, string $codigo): string
+    {
         $usuario = $this->usuarioPendente($request);
-
         if (!$usuario) {
             return 'sessao_expirada';
         }
 
         $pendente = $request->session()->get(self::SESSION_MFA);
 
-        if (
-            !$pendente['hash']
-            || time() >= $pendente['expira_em']
-        ) {
+        // Verificar se existe um código.
+        if (!$pendente['hash']) {
             return 'codigo_expirado';
         }
 
-        $hash = $this->gerarHashCodigo(
-            $codigo,
-            $pendente['nonce']
-        );
+        // Verificar se o código expirou.
+        if (time() >= $pendente['expira_em']) {
 
+            $this->logAutenticacaoService->registrar(
+                request: $request,
+                evento: TipoEventoAutenticacao::MFA_EXPIRADO,
+                usuario: $usuario
+            );
+
+            return 'codigo_expirado';
+        }
+
+        $hash = $this->gerarHashCodigo($codigo, $pendente['nonce']);
+
+        // Validar o código MFA.
         if (!hash_equals($pendente['hash'], $hash)) {
-
             $pendente['erros']++;
 
-            if (
-                $pendente['erros']
-                >= config('autenticacao.mfa.max_tentativas')
-            ) {
+            // Registrar a tentativa incorreta.
+            $this->logAutenticacaoService->registrar(
+                request: $request,
+                evento: TipoEventoAutenticacao::MFA_FALHA,
+                usuario: $usuario,
+                detalhe: "Tentativa incorreta nº {$pendente['erros']}."
+            );
+
+            // Verificar o limite de tentativas.
+            if ($pendente['erros'] >= config('autenticacao.mfa.max_tentativas')) {
                 $request->session()->forget(self::SESSION_MFA);
+
+                $this->logAutenticacaoService->registrar(
+                    request: $request,
+                    evento: TipoEventoAutenticacao::MFA_BLOQUEADO,
+                    usuario: $usuario,
+                    detalhe: 'Limite de tentativas MFA atingido.'
+                );
 
                 return 'limite_tentativas';
             }
 
-            $request->session()->put(
-                self::SESSION_MFA,
-                $pendente
-            );
-
+            $request->session()->put(self::SESSION_MFA, $pendente);
             return 'codigo_invalido';
         }
 
         // Invalidar o desafio antes de autenticar.
         $request->session()->forget(self::SESSION_MFA);
 
+        // Autenticar o usuário.
         Auth::login($usuario);
 
         $request->session()->regenerate(true);
 
-        RateLimiter::clear(
-            $this->chaveConta($usuario->ds_email)
+        RateLimiter::clear($this->chaveConta($usuario->ds_email));
+
+        // Registrar a autenticação concluída.
+        $this->logAutenticacaoService->registrar(
+            request: $request,
+            evento: TipoEventoAutenticacao::AUTENTICACAO_SUCESSO,
+            usuario: $usuario
         );
 
         return 'autenticado';
@@ -366,10 +376,18 @@ class AutenticacaoService
      */
     public function sair(Request $request): void
     {
+        $usuario = Auth::user();
+
+        if ($usuario instanceof User) {
+            $this->logAutenticacaoService->registrar(
+                request: $request,
+                evento: TipoEventoAutenticacao::LOGOUT,
+                usuario: $usuario
+            );
+        }
+
         Auth::logout();
-
         $request->session()->invalidate();
-
         $request->session()->regenerateToken();
     }
 }

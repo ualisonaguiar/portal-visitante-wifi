@@ -13,6 +13,7 @@ return [
         'max_envios' => (int) env('MFA_MAX_ENVIOS', 3),
         'janela_envios' => (int) env('MFA_JANELA_ENVIOS', 600),
         'sessao_expiracao' => (int) env('MFA_SESSAO_EXPIRACAO', 600),
+        'max_attempts' => (int) env('MFA_SESSAO_MAX_ATTEMPTS', 15),
     ],
 
     'captcha' => [

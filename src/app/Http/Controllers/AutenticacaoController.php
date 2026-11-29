@@ -39,7 +39,7 @@ class AutenticacaoController extends Controller
     /**
      * Validar credenciais e iniciar MFA.
      */
-    public function store(LoginRequest $request): RedirectResponse
+    public function login(LoginRequest $request): RedirectResponse
     {
         if (Auth::check()) {
             return redirect()->route('visitante.autenticado');
@@ -181,9 +181,7 @@ class AutenticacaoController extends Controller
 
     public function sair(Request $request): RedirectResponse
     {
-        Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        $this->autenticacaoService->sair($request);
 
         return redirect()->route('home');
     }
