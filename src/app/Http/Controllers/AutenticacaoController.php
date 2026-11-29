@@ -32,8 +32,7 @@ class AutenticacaoController extends Controller
         }
 
         return view('visitante.index', [
-            'captchaObrigatorio' => $this->autenticacaoService
-                ->captchaObrigatorio($request),
+            'captchaObrigatorio' => $this->autenticacaoService->captchaObrigatorio($request),
         ]);
     }
 
@@ -61,10 +60,8 @@ class AutenticacaoController extends Controller
     /**
      * Exibir formulário de verificação MFA.
      */
-    public function exibirMfa(
-        Request $request
-    ): Response|RedirectResponse {
-
+    public function exibirMfa(Request $request): Response|RedirectResponse
+    {
         $usuario = $this->autenticacaoService
             ->usuarioPendente($request);
 
@@ -75,21 +72,11 @@ class AutenticacaoController extends Controller
         }
 
         $pendente = $request->session()->get('autenticacao.mfa');
-
         return response()
             ->view('visitante.mfa', [
-                'segundos' => max(
-                    0,
-                    $pendente['expira_em'] - time()
-                ),
-
-                'reenvio' => $this->autenticacaoService
-                    ->tempoReenvio($usuario),
-
-                'sessaoRestante' => max(
-                    0,
-                    $pendente['sessao_expira_em'] - time()
-                ),
+                'segundos' => max(0, $pendente['expira_em'] - time()),
+                'reenvio' => $this->autenticacaoService->tempoReenvio($usuario),
+                'sessaoRestante' => max(0, $pendente['sessao_expira_em'] - time()),
             ])
             ->header('Cache-Control', 'no-store')
             ->header('Referrer-Policy', 'no-referrer');
@@ -100,7 +87,6 @@ class AutenticacaoController extends Controller
      */
     public function confirmarMfa(ValidarCodigoRequest $request): RedirectResponse
     {
-
         $status = $this->autenticacaoService->confirmarCodigo(
             $request,
             $request->validated()['codigo']
@@ -163,6 +149,20 @@ class AutenticacaoController extends Controller
                 ->route('mfa.index')
                 ->with('warning', 'Não foi possível enviar o código. Tente novamente.'),
 
+            'limite_login' => redirect()
+                ->route('home')
+                ->with(
+                    'warning',
+                    'Aguarde o intervalo permitido para realizar uma nova autenticação.'
+                ),
+
+            'falha_envio_login' => redirect()
+                ->route('home')
+                ->with(
+                    'warning',
+                    'Não foi possível enviar o código de autenticação. Tente novamente mais tarde.'
+                ),
+
             default => redirect()
                 ->route('home')
                 ->with('warning', 'Sua autenticação expirou. Entre novamente.'),
@@ -178,12 +178,12 @@ class AutenticacaoController extends Controller
         return view('visitante.autenticado');
     }
 
-    /**
-     * Encerrar sessão.
-     */
+
     public function sair(Request $request): RedirectResponse
     {
-        $this->autenticacaoService->sair($request);
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
         return redirect()->route('home');
     }

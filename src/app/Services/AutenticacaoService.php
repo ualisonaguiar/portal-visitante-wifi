@@ -56,49 +56,31 @@ class AutenticacaoService
      */
     public function iniciar(Request $request, array $dados): string
     {
-        if ($this->captchaObrigatorio($request)) {
-            $captchaValido = $this->captchaService->validar(
-                $dados['cf-turnstile-response'] ?? null
-            );
-
-            if (!$captchaValido) {
-                throw ValidationException::withMessages([
-                    'captcha' => 'Realize a verificação de segurança.',
-                ]);
-            }
-        }
+        // Validar CAPTCHA quando obrigatório.
+        $this->validarCaptcha($request);
 
         $chaveConta = $this->chaveConta($dados['email']);
 
-        // Limite adicional por conta, independentemente do IP.
+        // Verificar limite de tentativas por conta.
         if (RateLimiter::tooManyAttempts($chaveConta, 15)) {
             throw ValidationException::withMessages([
                 'email' => 'Não foi possível autenticar. Tente novamente mais tarde.',
             ]);
         }
 
-        $usuario = $this->usuarioService->buscarPorEmail(
-            $dados['email']
-        );
+        // Buscar usuário pelo e-mail normalizado.
+        $usuario = $this->usuarioService->buscarPorEmail($dados['email']);
 
-        if (
-            !$usuario ||
-            !Hash::check($dados['senha'], $usuario->ds_senha) ||
-            $usuario->tp_situacao !== User::SITUACAO_CONFIRMADO
-        ) {
-            $janela = config('autenticacao.login.janela');
+        // Validar credenciais e situação cadastral.
+        $this->ValidarCredenciais($request, $usuario, $dados, $chaveConta);
 
-            RateLimiter::hit($this->chaveTentativas($request), $janela);
-            RateLimiter::hit($chaveConta, $janela);
+        // Verificar disponibilidade para envio de um novo código.
+        $this->dispararNovoCodigo($usuario);
 
-            throw ValidationException::withMessages([
-                'email' => 'E-mail ou senha inválidos, ou cadastro indisponível para autenticação.',
-            ]);
-        }
-
-        // Regenerar a sessão sem autenticar o usuário.
+        // Regenerar a sessão por segurança, sem autenticar o usuário.
         $request->session()->regenerate(true);
 
+        // Criar sessão de autenticação pendente.
         $request->session()->put(self::SESSION_MFA, [
             'usuario_id' => $usuario->id,
             'credencial' => $this->gerarHashCredencial($usuario),
@@ -111,8 +93,58 @@ class AutenticacaoService
             ),
         ]);
 
-        return $this->enviarCodigo($request);
+        // Gerar e enviar o código de autenticação.
+        $status = $this->enviarCodigo($request);
+
+        // Não manter autenticação pendente caso o envio falhe.
+        if ($status !== 'enviado') {
+            $request->session()->forget(self::SESSION_MFA);
+            return match ($status) {
+                'limite' => 'limite_login',
+                'falha_envio' => 'falha_envio_login',
+                default => $status,
+            };
+        }
+
+        return $status;
     }
+
+    protected function validarCaptcha(Request $request): void
+    {
+        // Validar CAPTCHA quando obrigatório.
+        if ($this->captchaObrigatorio($request)) {
+            $captchaValido = $this->captchaService->validar($dados['cf-turnstile-response'] ?? null);
+            if (!$captchaValido) {
+                throw ValidationException::withMessages(['captcha' => 'Realize a verificação de segurança.',]);
+            }
+        }
+    }
+
+    protected function ValidarCredenciais(Request $request, User $usuario, array $dados, string $chaveConta): void
+    {
+        if (!$usuario || !Hash::check($dados['senha'], $usuario->ds_senha) || $usuario->tp_situacao !== User::SITUACAO_CONFIRMADO) {
+            $janela = config('autenticacao.login.janela');
+            RateLimiter::hit($this->chaveTentativas($request), $janela);
+            RateLimiter::hit($chaveConta, $janela);
+
+            throw ValidationException::withMessages([
+                'email' => 'E-mail ou senha inválidos.',
+            ]);
+        }
+    }
+
+    protected function dispararNovoCodigo(User $usuario): void
+    {
+        $tempoReenvio = $this->tempoReenvio($usuario);
+        if ($tempoReenvio > 0) {
+            $tempo = sprintf('%02d:%02d', intdiv($tempoReenvio, 60), $tempoReenvio % 60);
+
+            throw ValidationException::withMessages([
+                'email' => "Por segurança, aguarde {$tempo} segundos para solicitar um novo código de autenticação.",
+            ]);
+        }
+    }
+
 
     /**
      * Vincular a autenticação pendente às credenciais atuais.
@@ -132,13 +164,8 @@ class AutenticacaoService
     public function usuarioPendente(Request $request): ?User
     {
         $pendente = $request->session()->get(self::SESSION_MFA);
-
-        if (
-            !$pendente
-            || time() >= $pendente['sessao_expira_em']
-        ) {
+        if (!$pendente || time() >= $pendente['sessao_expira_em']) {
             $request->session()->forget(self::SESSION_MFA);
-
             return null;
         }
 
@@ -147,15 +174,8 @@ class AutenticacaoService
             ->where('tp_situacao', User::SITUACAO_CONFIRMADO)
             ->first();
 
-        if (
-            !$usuario
-            || !hash_equals(
-                $pendente['credencial'],
-                $this->gerarHashCredencial($usuario)
-            )
-        ) {
+        if (!$usuario || !hash_equals($pendente['credencial'], $this->gerarHashCredencial($usuario))) {
             $request->session()->forget(self::SESSION_MFA);
-
             return null;
         }
 

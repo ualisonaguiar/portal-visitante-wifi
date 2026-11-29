@@ -18,15 +18,9 @@
 
 @if ($errors->any())
 <div class="alert alert-danger alert-dismissible fade show" role="alert">
-
-    <strong>
-        <i class="bi bi-exclamation-triangle-fill me-2"></i>
-        Falha ao realizar o cadastro.
-    </strong>
-
     <ul class="mb-0 mt-2">
         @foreach ($errors->all() as $error)
-        <li>{{ $error }}</li>
+        <li><i class="bi bi-exclamation-triangle-fill me-2"></i> {{ $error }}</li>
         @endforeach
     </ul>
 

@@ -23,7 +23,6 @@ Route::controller(AutenticacaoController::class)->group(function () {
 
     // Autenticação em duas etapas
     Route::prefix('mfa')->name('mfa.')->group(function () {
-
         Route::get('/', 'exibirMfa')
             ->block(60, 10)
             ->name('index');
