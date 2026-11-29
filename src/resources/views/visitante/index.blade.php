@@ -30,7 +30,7 @@ Autentique-se para acessar a internet.
                     <span class="input-group-text bg-white">
                         <i class="bi bi-envelope"></i>
                     </span>
-                    <input type="email" id="email" name="email" class="form-control" placeholder="Digite seu e-mail" autocomplete="off" required>
+                    <input type="email" name="email" id="email" class="form-control" placeholder="Informe seu e-mail" value="{{ old('email') }}" autocomplete="username" required>
                 </div>
             </div>
 
@@ -56,11 +56,38 @@ Autentique-se para acessar a internet.
                 </div>
             </div>
 
+            @if ($captchaObrigatorio ?? false)
+
+            <div class="mb-3">
+                <div class="cf-turnstile"
+                    data-sitekey="{{ config('autenticacao.captcha.site_key') }}"
+                    data-action="login"
+                    data-theme="auto">
+                </div>
+
+                @error('captcha')
+                <div class="text-danger small mt-2">
+                    {{ $message }}
+                </div>
+                @enderror
+
+            </div>
+
+            @endif
+
             <button type="submit" class="btn btn-primary w-100 py-2">
                 <i class="bi bi-box-arrow-in-right me-2"></i>
                 Conectar
             </button>
         </form>
+
+        <div class="text-center mt-3">
+            <a href="{{ route('password.request') }}" class="text-decoration-none small">
+                <i class="bi bi-key me-1"></i>
+                Esqueci minha senha
+            </a>
+        </div>
+
         <div class="text-center mt-3">
             <a href="{{ route('register.resend') }}"
                 class="text-decoration-none small">
@@ -90,7 +117,7 @@ Autentique-se para acessar a internet.
     <p class="text-secondary small mb-3">
         Ainda não possui uma conta?
     </p>
-    <a href="{{ route('register') }}"
+    <a href="{{ route('visitante.register') }}"
         class="btn btn-outline-primary px-5 py-2">
         <i class="bi bi-person-plus me-2"></i>
         Criar uma conta
@@ -98,3 +125,14 @@ Autentique-se para acessar a internet.
     </a>
 </div>
 @endsection
+
+@if ($captchaObrigatorio ?? false)
+
+@push('scripts')
+<script
+    src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+    async defer>
+</script>
+@endpush
+
+@endif

@@ -22,6 +22,12 @@ return new class extends Migration
 
             $table->unique(['tp_documento', 'nr_documento'], 'uk_usuario_documento');
         });
+
+        Schema::create('password_reset_tokens', function (Blueprint $table) {
+            $table->string('email')->primary();
+            $table->string('token');
+            $table->timestamp('created_at')->nullable();
+        });
     }
 
     public function down(): void

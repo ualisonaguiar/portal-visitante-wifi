@@ -21,7 +21,7 @@ class VisitorController extends Controller
      */
     public function create(): View
     {
-        return view('register');
+        return view('visitante.register');
     }
 
     /**
@@ -48,7 +48,7 @@ class VisitorController extends Controller
     {
         abort_unless(hash_equals($this->usuarioService->gerarHashConfirmacao($usuario), $hash), 403, 'Link de confirmação inválido.');
 
-        return view('confirmar-cadastro', [
+        return view('visitante.confirmar-cadastro', [
             'usuario' => $usuario,
             'urlConfirmacao' => $request->fullUrl(),
         ]);
@@ -71,7 +71,7 @@ class VisitorController extends Controller
 
     public function exibirReenvioConfirmacao(): View
     {
-        return view('reenviar-confirmacao');
+        return view('visitante.reenviar-confirmacao');
     }
 
     public function reenviarConfirmacao(ReenviarConfirmacaoRequest $request): RedirectResponse

@@ -10,12 +10,12 @@ Funcionalidades implementadas
 - ✅ Template de e-mail em HTML personalizado.
 - ✅ Link de confirmação assinado com validade de 1 hora.
 - ✅ Confirmação e ativação do cadastro.
+- ✅ Reenvio do e-mail de confirmação.
+- ✅ Tratamento personalizado de links expirados.
+- ✅ Recuperação de senha.
+- ✅ Autenticação com e-mail e senha.
 
 Próximas etapas
-- ⬜ Reenvio do e-mail de confirmação.
-- ⬜ Tratamento personalizado de links expirados.
-- ⬜ Autenticação com e-mail e senha.
-- ⬜ Recuperação de senha.
 - ⬜ Autenticação via gov.br.
 - ⬜ Autenticação via Microsoft.
 - ⬜ Integração com a controladora H3C.

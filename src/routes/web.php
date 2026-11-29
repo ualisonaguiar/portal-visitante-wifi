@@ -1,20 +1,83 @@
 <?php
 
+use App\Http\Controllers\AutenticacaoController;
 use App\Http\Controllers\VisitorController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\RecuperacaoSenhaController;
 
-Route::view('/', 'welcome')->name('home');
+// Autenticação
+Route::controller(AutenticacaoController::class)->group(function () {
 
-Route::post('/login', function () {
-    abort(501, 'Autenticação ainda não implementada.');
-})->name('login');
+    Route::get('/', 'index')
+        ->block(60, 10)
+        ->name('home');
+
+    Route::get('/login', function () {
+        return redirect()->route('home');
+    });
+
+    Route::post('/login', 'store')
+        ->middleware('throttle:20,1,login')
+        ->block(60, 10)
+        ->name('login');
+
+    // Autenticação em duas etapas
+    Route::prefix('mfa')->name('mfa.')->group(function () {
+
+        Route::get('/', 'exibirMfa')
+            ->block(60, 10)
+            ->name('index');
+
+        Route::post('/confirmar', 'confirmarMfa')
+            ->middleware('throttle:10,1,mfa-confirmar')
+            ->block(60, 10)
+            ->name('confirmar');
+
+        Route::post('/reenviar', 'reenviarMfa')
+            ->middleware('throttle:5,1,mfa-reenviar')
+            ->block(60, 10)
+            ->name('reenviar');
+    });
+
+    Route::get('/autenticado', 'autenticado')
+        ->middleware('auth')
+        ->block(60, 10)
+        ->name('visitante.autenticado');
+
+    Route::post('/sair', 'sair')
+        ->block(60, 10)
+        ->name('logout');
+});
+
+// Recuperação de senha
+Route::controller(RecuperacaoSenhaController::class)
+    ->prefix('senha')
+    ->name('password.')
+    ->group(function () {
+        Route::get('/recuperar', 'create')->name('request');
+
+        Route::post('/recuperar', 'store')
+            ->middleware('throttle:5,1')
+            ->name('email');
+
+        Route::get('/redefinir/{usuario}/{token}', 'edit')
+            ->whereNumber('usuario')
+            ->middleware('throttle:10,1')
+            ->name('reset');
+
+        Route::post('/redefinir/{usuario}/{token}', 'update')
+            ->whereNumber('usuario')
+            ->middleware('throttle:5,1')
+            ->name('update');
+    });
 
 Route::get('/register', [VisitorController::class, 'create'])
-    ->name('register');
+    ->name('visitante.register');
 
 Route::post('/register', [VisitorController::class, 'store'])
     ->name('register.store');
 
+# rota externa vindo do e-mail
 Route::get('/cadastro/confirmar/{usuario}/{hash}', [VisitorController::class, 'exibirConfirmacao'])
     ->middleware('signed')
     ->name('register.confirm');

@@ -55,9 +55,11 @@ $(function () {
 
             case "rg":
                 $("#labelDocumento").text("RG");
+
                 documento.attr({
                     placeholder: "Digite seu RG",
-                    inputmode: "numeric",
+                    inputmode: "text",
+                    maxlength: 30,
                 });
 
                 break;
@@ -96,16 +98,15 @@ $(function () {
 
         let valor = $(this).val();
 
-        if (tipo === "cpf" || tipo === "rg") {
+        if (tipo === "cpf") {
             // Permitir somente números
-            valor = valor.replace(/\D/g, "");
+            valor = valor.replace(/\D/g, "").substring(0, 11);
+        } else if (tipo === "rg") {
+            // Permitir letras, números, espaços e hífens
+            valor = valor.replace(/[^a-zA-Z0-9 -]/g, "").toUpperCase();
         } else if (tipo === "passaporte") {
             // Permitir somente letras e números
             valor = valor.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
-        }
-
-        if (tipo === "cpf") {
-            valor = valor.substring(0, 11);
         }
 
         $(this).val(valor);
@@ -131,8 +132,14 @@ $(function () {
                 break;
 
             case "rg":
-                valido = /^\d+$/.test(valor);
-                mensagem = "Informe um RG contendo somente números.";
+                const rg = valor.trim().replace(/ +/g, " ");
+                documento.val(rg);
+                valido =
+                    /^[A-Z0-9][A-Z0-9 -]*$/.test(rg) &&
+                    /\d/.test(rg) &&
+                    rg.length <= 30;
+                mensagem =
+                    "Informe um RG válido, contendo números, letras, espaços ou hífens.";
 
                 break;
 

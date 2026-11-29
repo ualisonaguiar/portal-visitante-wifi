@@ -18,6 +18,14 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
 
+        $exceptions->dontFlash([
+            'password',
+            'password_confirmation',
+            'current_password',
+            'codigo',
+            'cf-turnstile-response',
+        ]);
+
         $exceptions->render(function (InvalidSignatureException $exception, Request $request) {
             if (!$request->routeIs('register.confirm', 'register.confirm.store')) {
                 return null;

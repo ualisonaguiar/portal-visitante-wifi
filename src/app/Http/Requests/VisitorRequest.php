@@ -5,6 +5,10 @@ namespace App\Http\Requests;
 use App\Rules\Cpf;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use App\Models\User;
+use App\Rules\EmailTemporario;
+use App\Utils\EmailUtils;
+use Closure;
 
 class VisitorRequest extends FormRequest
 {
@@ -28,11 +32,17 @@ class VisitorRequest extends FormRequest
         }
 
         if (
-            $this->input('tipo_documento') === 'passaporte'
+            in_array($this->input('tipo_documento'), ['rg', 'passaporte'], true)
             && is_string($this->input('documento'))
         ) {
+            $documento = strtoupper(trim($this->input('documento')));
+
+            if ($this->input('tipo_documento') === 'rg') {
+                $documento = preg_replace('/ +/', ' ', $documento);
+            }
+
             $this->merge([
-                'documento' => strtoupper(trim($this->input('documento'))),
+                'documento' => $documento,
             ]);
         }
     }
@@ -55,7 +65,8 @@ class VisitorRequest extends FormRequest
                 break;
 
             case 'rg':
-                $documentoRules[] = 'regex:/^[0-9]+$/D';
+                $documentoRules[] = 'regex:/^[A-Z0-9][A-Z0-9 -]*$/D';
+                $documentoRules[] = 'regex:/[0-9]/';
                 break;
 
             case 'passaporte':
@@ -73,22 +84,29 @@ class VisitorRequest extends FormRequest
                 'string',
                 'max:255',
             ],
-
             'tipo_documento' => [
                 'required',
                 Rule::in(['rg', 'cpf', 'passaporte']),
             ],
-
             'documento' => $documentoRules,
-
             'email' => [
                 'bail',
                 'required',
-                'email',
+                'string',
+                'email:rfc,dns',
                 'max:255',
-                Rule::unique('tb_usuario', 'ds_email'),
-            ],
+                // Bloquear e-mails temporários.
+                new EmailTemporario(),
+                // Validar duplicidade de e-mail normalizado.
+                function (string $attribute, mixed $value, Closure $fail) {
+                    $email = EmailUtils::normalizar($value);
+                    $existe = User::where('ds_email_normalizado', $email)->exists();
 
+                    if ($existe) {
+                        $fail('Já existe um usuário cadastrado com esse e-mail.');
+                    }
+                },
+            ],
             'senha' => [
                 'required',
                 'string',

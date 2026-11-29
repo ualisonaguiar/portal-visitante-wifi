@@ -5,24 +5,22 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use App\Utils\EmailUtils;
 
 class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
-    protected $table = 'tb_usuario';
-
-    protected $primaryKey = 'id';
-
-    public $timestamps = true;
-
     public const CREATED_AT = 'dt_criacao';
     public const UPDATED_AT = null;
-
     public const SITUACAO_AGUARDANDO = 1;
     public const SITUACAO_CONFIRMADO = 2;
     public const SITUACAO_BLOQUEADO = 3;
     public const SITUACAO_INATIVO = 4;
+
+    protected $table = 'tb_usuario';
+    protected $primaryKey = 'id';
+    public $timestamps = true;
 
     protected $fillable = [
         'ds_nome',
@@ -67,5 +65,12 @@ class User extends Authenticatable
     public function isConfirmado(): bool
     {
         return $this->tp_situacao === self::SITUACAO_CONFIRMADO;
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (User $usuario) {
+            $usuario->ds_email_normalizado = EmailUtils::normalizar($usuario->ds_email);
+        });
     }
 }

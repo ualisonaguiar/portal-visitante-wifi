@@ -1,0 +1,355 @@
+<?php
+
+namespace App\Services;
+
+use App\Mail\CodigoAutenticacaoMail;
+use App\Models\User;
+use App\Utils\EmailUtils;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+
+class AutenticacaoService
+{
+    private const SESSION_MFA = 'autenticacao.mfa';
+
+    public function __construct(
+        private UsuarioService $usuarioService,
+        private CaptchaService $captchaService
+    ) {}
+
+    /**
+     * Identificador das tentativas por IP.
+     */
+    private function chaveTentativas(Request $request): string
+    {
+        return 'login:ip:' . hash('sha256', $request->ip());
+    }
+
+    /**
+     * Identificador das tentativas por e-mail normalizado.
+     */
+    private function chaveConta(string $email): string
+    {
+        return 'login:conta:' . hash('sha256', EmailUtils::normalizar($email));
+    }
+
+    /**
+     * Verificar se o CAPTCHA é obrigatório.
+     */
+    public function captchaObrigatorio(Request $request): bool
+    {
+        return RateLimiter::tooManyAttempts(
+            $this->chaveTentativas($request),
+            config('autenticacao.login.captcha_tentativas')
+        );
+    }
+
+    /**
+     * Validar as credenciais e iniciar a autenticação.
+     */
+    public function iniciar(Request $request, array $dados): string
+    {
+        if ($this->captchaObrigatorio($request)) {
+            $captchaValido = $this->captchaService->validar(
+                $dados['cf-turnstile-response'] ?? null
+            );
+
+            if (!$captchaValido) {
+                throw ValidationException::withMessages([
+                    'captcha' => 'Realize a verificação de segurança.',
+                ]);
+            }
+        }
+
+        $chaveConta = $this->chaveConta($dados['email']);
+
+        // Limite adicional por conta, independentemente do IP.
+        if (RateLimiter::tooManyAttempts($chaveConta, 15)) {
+            throw ValidationException::withMessages([
+                'email' => 'Não foi possível autenticar. Tente novamente mais tarde.',
+            ]);
+        }
+
+        $usuario = $this->usuarioService->buscarPorEmail(
+            $dados['email']
+        );
+
+        if (
+            !$usuario ||
+            !Hash::check($dados['senha'], $usuario->ds_senha) ||
+            $usuario->tp_situacao !== User::SITUACAO_CONFIRMADO
+        ) {
+            $janela = config('autenticacao.login.janela');
+
+            RateLimiter::hit($this->chaveTentativas($request), $janela);
+            RateLimiter::hit($chaveConta, $janela);
+
+            throw ValidationException::withMessages([
+                'email' => 'E-mail ou senha inválidos, ou cadastro indisponível para autenticação.',
+            ]);
+        }
+
+        // Regenerar a sessão sem autenticar o usuário.
+        $request->session()->regenerate(true);
+
+        $request->session()->put(self::SESSION_MFA, [
+            'usuario_id' => $usuario->id,
+            'credencial' => $this->gerarHashCredencial($usuario),
+            'nonce' => bin2hex(random_bytes(16)),
+            'hash' => null,
+            'expira_em' => 0,
+            'erros' => 0,
+            'sessao_expira_em' => time() + config(
+                'autenticacao.mfa.sessao_expiracao'
+            ),
+        ]);
+
+        return $this->enviarCodigo($request);
+    }
+
+    /**
+     * Vincular a autenticação pendente às credenciais atuais.
+     */
+    private function gerarHashCredencial(User $usuario): string
+    {
+        return hash_hmac(
+            'sha256',
+            $usuario->ds_email . '|' . $usuario->ds_senha,
+            config('app.key')
+        );
+    }
+
+    /**
+     * Recuperar usuário com autenticação pendente.
+     */
+    public function usuarioPendente(Request $request): ?User
+    {
+        $pendente = $request->session()->get(self::SESSION_MFA);
+
+        if (
+            !$pendente
+            || time() >= $pendente['sessao_expira_em']
+        ) {
+            $request->session()->forget(self::SESSION_MFA);
+
+            return null;
+        }
+
+        $usuario = User::query()
+            ->whereKey($pendente['usuario_id'])
+            ->where('tp_situacao', User::SITUACAO_CONFIRMADO)
+            ->first();
+
+        if (
+            !$usuario
+            || !hash_equals(
+                $pendente['credencial'],
+                $this->gerarHashCredencial($usuario)
+            )
+        ) {
+            $request->session()->forget(self::SESSION_MFA);
+
+            return null;
+        }
+
+        return $usuario;
+    }
+
+    /**
+     * Gerar o hash do código MFA.
+     */
+    private function gerarHashCodigo(string $codigo, string $nonce): string
+    {
+        return hash_hmac('sha256', $nonce . '|' . $codigo, config('app.key'));
+    }
+
+    /**
+     * Gerar chave de controle de envio por usuário.
+     */
+    private function chaveEnvio(User $usuario): string
+    {
+        return 'usuario:mfa:envio:' . $usuario->id;
+    }
+
+    /**
+     * Calcular o tempo restante para reenvio.
+     */
+    public function tempoReenvio(User $usuario): int
+    {
+        $chave = $this->chaveEnvio($usuario);
+
+        $intervalo = max(0, (int) Cache::get($chave . ':intervalo', 0) - time());
+
+        if (RateLimiter::tooManyAttempts(
+            $chave,
+            config('autenticacao.mfa.max_envios')
+        )) {
+            $intervalo = max($intervalo, RateLimiter::availableIn($chave));
+        }
+
+        return $intervalo;
+    }
+
+    /**
+     * Enviar ou reenviar código de autenticação.
+     */
+    public function enviarCodigo(Request $request): string
+    {
+        $usuario = $this->usuarioPendente($request);
+
+        if (!$usuario) {
+            return 'sessao_expirada';
+        }
+
+        $chave = $this->chaveEnvio($usuario);
+
+        $intervalo = config('autenticacao.mfa.reenvio_intervalo');
+
+        if (RateLimiter::tooManyAttempts(
+            $chave,
+            config('autenticacao.mfa.max_envios')
+        )) {
+            return 'limite';
+        }
+
+        // Evitar envios consecutivos ou simultâneos.
+        if (!Cache::add(
+            $chave . ':intervalo',
+            time() + $intervalo,
+            $intervalo
+        )) {
+            return 'limite';
+        }
+
+        RateLimiter::hit(
+            $chave,
+            config('autenticacao.mfa.janela_envios')
+        );
+
+        $pendente = $request->session()->get(self::SESSION_MFA);
+
+        // Gerar um código diferente do anterior.
+        do {
+            $codigo = str_pad(
+                (string) random_int(0, 999999),
+                6,
+                '0',
+                STR_PAD_LEFT
+            );
+
+            $hash = $this->gerarHashCodigo(
+                $codigo,
+                $pendente['nonce']
+            );
+        } while ($hash === $pendente['hash']);
+
+        $expiraEm = min(
+            time() + config('autenticacao.mfa.expiracao'),
+            $pendente['sessao_expira_em']
+        );
+
+        try {
+            $template = new CodigoAutenticacaoMail($usuario->ds_nome, $codigo);
+
+            Mail::to($usuario->ds_email)->send($template);
+        } catch (TransportExceptionInterface $exception) {
+
+            Log::warning('Falha no SMTP ao enviar código de autenticação.');
+
+            return 'falha_envio';
+        }
+
+        // Substituir o código anterior após o envio.
+        $pendente['hash'] = $hash;
+        $pendente['expira_em'] = $expiraEm;
+
+        $request->session()->put(
+            self::SESSION_MFA,
+            $pendente
+        );
+
+        return 'enviado';
+    }
+
+    /**
+     * Validar o código e concluir a autenticação.
+     */
+    public function confirmarCodigo(
+        Request $request,
+        string $codigo
+    ): string {
+
+        $usuario = $this->usuarioPendente($request);
+
+        if (!$usuario) {
+            return 'sessao_expirada';
+        }
+
+        $pendente = $request->session()->get(self::SESSION_MFA);
+
+        if (
+            !$pendente['hash']
+            || time() >= $pendente['expira_em']
+        ) {
+            return 'codigo_expirado';
+        }
+
+        $hash = $this->gerarHashCodigo(
+            $codigo,
+            $pendente['nonce']
+        );
+
+        if (!hash_equals($pendente['hash'], $hash)) {
+
+            $pendente['erros']++;
+
+            if (
+                $pendente['erros']
+                >= config('autenticacao.mfa.max_tentativas')
+            ) {
+                $request->session()->forget(self::SESSION_MFA);
+
+                return 'limite_tentativas';
+            }
+
+            $request->session()->put(
+                self::SESSION_MFA,
+                $pendente
+            );
+
+            return 'codigo_invalido';
+        }
+
+        // Invalidar o desafio antes de autenticar.
+        $request->session()->forget(self::SESSION_MFA);
+
+        Auth::login($usuario);
+
+        $request->session()->regenerate(true);
+
+        RateLimiter::clear(
+            $this->chaveConta($usuario->ds_email)
+        );
+
+        return 'autenticado';
+    }
+
+    /**
+     * Encerrar autenticação ou autenticação pendente.
+     */
+    public function sair(Request $request): void
+    {
+        Auth::logout();
+
+        $request->session()->invalidate();
+
+        $request->session()->regenerateToken();
+    }
+}

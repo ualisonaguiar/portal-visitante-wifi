@@ -1,4 +1,4 @@
-# Portal de Visitantes Wi-Fi
+﻿# Portal de Visitantes Wi-Fi
 
 Portal de cadastro e autenticação de visitantes para acesso à rede Wi-Fi, desenvolvido com Laravel, MySQL, Bootstrap e Docker.
 
@@ -104,19 +104,19 @@ http://localhost
 
 ## Comandos úteis
 
-| Descrição | Comando |
-|---|---|
-| Iniciar os containers | `docker compose up -d` |
-| Parar os containers | `docker compose stop` |
-| Reiniciar os containers | `docker compose restart` |
-| Remover os containers | `docker compose down` |
-| Reconstruir as imagens | `docker compose up -d --build` |
-| Verificar os containers | `docker compose ps` |
-| Visualizar os logs | `docker compose logs -f` |
-| Acessar o terminal do portal | `docker compose exec portal bash` |
-| Limpar o cache do Laravel | `docker compose exec portal php artisan optimize:clear` |
-| Executar migrations | `docker compose exec portal php artisan migrate` |
-| Compilar CSS e JavaScript | `docker compose run --rm node npm run build` |
+| Descrição                    | Comando                                                 |
+| ---------------------------- | ------------------------------------------------------- |
+| Iniciar os containers        | `docker compose up -d`                                  |
+| Parar os containers          | `docker compose stop`                                   |
+| Reiniciar os containers      | `docker compose restart`                                |
+| Remover os containers        | `docker compose down`                                   |
+| Reconstruir as imagens       | `docker compose up -d --build`                          |
+| Verificar os containers      | `docker compose ps`                                     |
+| Visualizar os logs           | `docker compose logs -f`                                |
+| Acessar o terminal do portal | `docker compose exec portal bash`                       |
+| Limpar o cache do Laravel    | `docker compose exec portal php artisan optimize:clear` |
+| Executar migrations          | `docker compose exec portal php artisan migrate`        |
+| Compilar CSS e JavaScript    | `docker compose run --rm node npm run build`            |
 
 ## Atualização do projeto
 
@@ -141,3 +141,7 @@ docker compose exec portal php artisan optimize:clear
 - Os dados do MySQL são armazenados em um volume persistente do Docker.
 - Não execute `docker compose down -v` caso deseje preservar os dados do banco de dados.
 - Em ambiente de produção, configure `APP_ENV=production`, `APP_DEBUG=false` e utilize HTTPS.
+
+## Lista de domíníos emails descartáveis
+
+https://raw.githubusercontent.com/disposable-email-domains/disposable-email-domains/main/disposable_email_blocklist.conf

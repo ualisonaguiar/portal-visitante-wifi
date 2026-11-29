@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use App\Utils\EmailUtils;
 
 class UsuarioService
 {
@@ -80,7 +81,9 @@ class UsuarioService
 
     public function buscarPorEmail(string $email): ?User
     {
-        return User::where('ds_email', strtolower(trim($email)))
+        $email = $this->higienizarEmail($email);
+
+        return User::where('ds_email_normalizado', $email)
             ->first();
     }
 
@@ -128,15 +131,13 @@ class UsuarioService
             if (!Cache::add('usuario:reenviar-confirmacao:' . $usuario->id, true, config('usuario.confirmacao.expiracao'))) {
                 return;
             }
-
             $this->enviarConfirmacaoCadastro($usuario);
         }
     }
 
     protected function validarEmailExiste(string $email): void
     {
-        $user = User::where('ds_email', strtolower(trim($email)))
-            ->exists();
+        $user = User::where('ds_email', $this->higienizarEmail($email))->exists();
 
         if ($user) {
             throw ValidationException::withMessages(['Já existe um usuário cadastrado com esse e-mail.']);
@@ -152,5 +153,10 @@ class UsuarioService
         if ($user) {
             throw ValidationException::withMessages(['Já existe um usuário cadastrado com esse documento.']);
         }
+    }
+
+    protected function higienizarEmail(string $email): string
+    {
+        return EmailUtils::normalizar(strtolower(trim($email)));
     }
 }
